@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Carta de trás (levemente inclinada à esquerda) -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-12"
+        android:translateX="-6"
+        android:translateY="1">
+        <path
+            android:fillColor="#FFD7E6DD"
+            android:pathData="M35,25 L69,25 Q73,25 73,29 L73,77 Q73,81 69,81 L35,81 Q31,81 31,77 L31,29 Q31,25 35,25 Z" />
+        <path
+            android:fillColor="#FF0A5236"
+            android:pathData="M37,31 L67,31 L67,75 L37,75 Z" />
+        <!-- Pequeno ouro no canto da carta de trás -->
+        <path
+            android:fillColor="#FFD97706"
+            android:pathData="M52,46 L57,53 L52,60 L47,53 Z" />
+    </group>
+
+    <!-- Carta da frente (branca, nítida, centralizada na safe-zone) -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="6"
+        android:translateX="5"
+        android:translateY="1">
+        <!-- Sombra sutil -->
+        <path
+            android:fillColor="#33000000"
+            android:pathData="M36,27 L70,27 Q74,27 74,31 L74,79 Q74,83 70,83 L36,83 Q32,83 32,79 L32,31 Q32,27 36,27 Z" />
+        <!-- Corpo da carta -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M35,25 L69,25 Q73,25 73,29 L73,77 Q73,81 69,81 L35,81 Q31,81 31,77 L31,29 Q31,25 35,25 Z" />
+        <!-- Borda dourada sutil -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M35,25 L69,25 Q73,25 73,29 L73,77 Q73,81 69,81 L35,81 Q31,81 31,77 L31,29 Q31,25 35,25 Z"
+            android:strokeColor="#FFD97706"
+            android:strokeWidth="1.2" />
+
+        <!-- Naipe de Copas vermelho no centro -->
+        <path
+            android:fillColor="#FFDC2626"
+            android:pathData="M52,63 C52,63 41,55 41,47.5 C41,43.5 44.2,40.5 47.8,40.5 C50,40.5 51.4,41.8 52,43.2 C52.6,41.8 54,40.5 56.2,40.5 C59.8,40.5 63,43.5 63,47.5 C63,55 52,63 52,63 Z" />
+
+        <!-- Mini naipe no canto superior esquerdo -->
+        <path
+            android:fillColor="#FFDC2626"
+            android:pathData="M37,35.5 C37,35.5 34.5,33.5 34.5,31.7 C34.5,30.7 35.3,30 36.1,30 C36.6,30 36.9,30.3 37,30.6 C37.1,30.3 37.4,30 37.9,30 C38.7,30 39.5,30.7 39.5,31.7 C39.5,33.5 37,35.5 37,35.5 Z" />
+
+        <!-- Mini naipe no canto inferior direito -->
+        <path
+            android:fillColor="#FFDC2626"
+            android:pathData="M67,70.5 C67,70.5 64.5,72.5 64.5,74.3 C64.5,75.3 65.3,76 66.1,76 C66.6,76 66.9,75.7 67,75.4 C67.1,75.7 67.4,76 67.9,76 C68.7,76 69.5,75.3 69.5,74.3 C69.5,72.5 67,70.5 67,70.5 Z" />
+    </group>
+</vector>
