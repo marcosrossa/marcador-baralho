@@ -18,20 +18,23 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkAdded
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marcadorbaralho.app.domain.model.UiMode
+import com.marcadorbaralho.app.ui.theme.appTopBarColors
 
 private data class ProfilePickTarget(
     val slotIndex: Int,
@@ -65,10 +69,12 @@ fun MatchSetupScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pickTarget by remember { mutableStateOf<ProfilePickTarget?>(null) }
+    var showSavePresetDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = appTopBarColors(),
                 title = { Text(state.template?.name ?: "Configurar Partida") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -97,17 +103,55 @@ fun MatchSetupScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Pré-definições salvas (ex: Casa da vó)
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Regras carregadas da base de dados",
+                        "Pré-definições (pontuação + participantes)",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(template.rulesSummary, style = MaterialTheme.typography.bodyMedium)
+                    if (state.presets.isEmpty()) {
+                        Text(
+                            "Nenhuma pré-definição salva ainda. Configure abaixo e salve (ex.: \"Casa da vó\").",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            state.presets.forEach { preset ->
+                                InputChip(
+                                    selected = state.selectedPresetId == preset.id,
+                                    onClick = { viewModel.applyPreset(preset) },
+                                    label = {
+                                        val limitText = preset.eliminationScore ?: preset.targetScore
+                                        val info = if (limitText != null) " ($limitText)" else ""
+                                        Text("${preset.name}$info")
+                                    },
+                                    trailingIcon = {
+                                        IconButton(
+                                            onClick = { viewModel.deletePreset(preset.id) },
+                                            modifier = Modifier.height(20.dp).width(20.dp)
+                                        ) {
+                                            Icon(Icons.Default.Close, contentDescription = "Excluir pré-definição")
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    state.presetSavedMessage?.let { msg ->
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
 
@@ -118,11 +162,6 @@ fun MatchSetupScreen(
                             "Modalidade da Partida",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "Registra no histórico separadamente como Individual ou Duplas",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TrucoFormat.entries.forEach { format ->
@@ -275,7 +314,7 @@ fun MatchSetupScreen(
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 OutlinedTextField(
                                     value = slot.name,
@@ -296,10 +335,24 @@ fun MatchSetupScreen(
                                 FilledTonalIconButton(onClick = { pickTarget = ProfilePickTarget(index, isPartner = false) }) {
                                     Icon(Icons.Default.Person, contentDescription = "Escolher perfil salvo")
                                 }
+                                if (state.slots.size > 2) {
+                                    IconButton(onClick = { viewModel.removeSlotAt(index) }) {
+                                        Icon(Icons.Default.Close, contentDescription = "Remover participante")
+                                    }
+                                }
                             }
                         }
                     }
                 }
+            }
+
+            FilledTonalButton(
+                onClick = { showSavePresetDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.BookmarkAdded, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Salvar como pré-definição (ex: Casa da vó)")
             }
 
             Button(
@@ -313,6 +366,47 @@ fun MatchSetupScreen(
                 Text("Iniciar Partida", style = MaterialTheme.typography.titleMedium)
             }
         }
+    }
+
+    if (showSavePresetDialog) {
+        var presetName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showSavePresetDialog = false },
+            title = { Text("Salvar pré-definição") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Salva a pontuação atual e todos os participantes configurados para reutilizar depois:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = presetName,
+                        onValueChange = { presetName = it },
+                        label = { Text("Nome da pré-definição") },
+                        placeholder = { Text("Ex.: Casa da vó") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.saveNamedPreset(presetName)
+                        showSavePresetDialog = false
+                    },
+                    enabled = presetName.isNotBlank()
+                ) {
+                    Text("Salvar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSavePresetDialog = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 
     pickTarget?.let { target ->

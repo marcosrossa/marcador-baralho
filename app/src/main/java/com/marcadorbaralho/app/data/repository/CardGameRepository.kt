@@ -2,6 +2,8 @@ package com.marcadorbaralho.app.data.repository
 
 import androidx.room.withTransaction
 import com.marcadorbaralho.app.data.local.AppDatabase
+import com.marcadorbaralho.app.data.local.converter.TemplateCodec
+import com.marcadorbaralho.app.data.local.entity.GamePresetEntity
 import com.marcadorbaralho.app.data.local.entity.GameTemplateEntity
 import com.marcadorbaralho.app.data.local.entity.MatchEntity
 import com.marcadorbaralho.app.data.local.entity.ParticipantEntity
@@ -14,6 +16,7 @@ import com.marcadorbaralho.app.domain.model.AuditActionType
 import com.marcadorbaralho.app.domain.model.AuditIntegrityReport
 import com.marcadorbaralho.app.domain.model.AuditLogEntry
 import com.marcadorbaralho.app.domain.model.GamePlayStat
+import com.marcadorbaralho.app.domain.model.GamePreset
 import com.marcadorbaralho.app.domain.model.GameTemplate
 import com.marcadorbaralho.app.domain.model.MatchDetails
 import com.marcadorbaralho.app.domain.model.MatchStatus
@@ -23,6 +26,7 @@ import com.marcadorbaralho.app.domain.model.PlayerGameWinStat
 import com.marcadorbaralho.app.domain.model.PlayerProfile
 import com.marcadorbaralho.app.domain.model.PlayerProfileStats
 import com.marcadorbaralho.app.domain.model.PlayerWinStat
+import com.marcadorbaralho.app.domain.model.PresetSlot
 import com.marcadorbaralho.app.domain.model.QuickAction
 import com.marcadorbaralho.app.domain.model.UiMode
 import com.marcadorbaralho.app.domain.model.WinCondition
@@ -35,6 +39,7 @@ class CardGameRepository(private val db: AppDatabase) {
     private val matchDao = db.matchDao()
     private val auditLogDao = db.auditLogDao()
     private val playerProfileDao = db.playerProfileDao()
+    private val gamePresetDao = db.gamePresetDao()
 
     suspend fun ensureDefaultCatalogSeeded() {
         gameTemplateDao.insertAll(DefaultGamesCatalog.getAll())
@@ -88,6 +93,51 @@ class CardGameRepository(private val db: AppDatabase) {
 
     suspend fun getGameTemplate(templateId: Long): GameTemplate? =
         gameTemplateDao.getById(templateId)?.toDomain()
+
+    suspend fun updateGameTemplateDefaults(
+        templateId: Long,
+        initialScore: Int,
+        targetScore: Int?,
+        eliminationScore: Int?,
+        defaultPlayers: Int
+    ) {
+        gameTemplateDao.updateDefaults(
+            templateId = templateId,
+            initialScore = initialScore,
+            targetScore = targetScore,
+            eliminationScore = eliminationScore,
+            defaultPlayers = defaultPlayers.coerceIn(2, 16)
+        )
+    }
+
+    fun observePresetsForGame(templateId: Long): Flow<List<GamePreset>> =
+        gamePresetDao.observeForTemplate(templateId).map { list -> list.map { it.toDomain() } }
+
+    suspend fun saveGamePreset(
+        templateId: Long,
+        name: String,
+        isDuos: Boolean,
+        initialScore: Int,
+        targetScore: Int?,
+        eliminationScore: Int?,
+        slots: List<PresetSlot>
+    ): Long {
+        return gamePresetDao.insert(
+            GamePresetEntity(
+                gameTemplateId = templateId,
+                name = name.trim(),
+                isDuos = isDuos,
+                initialScore = initialScore,
+                targetScore = targetScore,
+                eliminationScore = eliminationScore,
+                slotsEncoded = TemplateCodec.encodePresetSlots(slots)
+            )
+        )
+    }
+
+    suspend fun deleteGamePreset(presetId: Long) {
+        gamePresetDao.deleteById(presetId)
+    }
 
     suspend fun saveCustomGameTemplate(
         name: String,
@@ -375,7 +425,8 @@ class CardGameRepository(private val db: AppDatabase) {
             val roundNum = match.currentRound
             for (participant in participants) {
                 val isRoundWinner = participant.id == winnerParticipantId
-                val delta = deltasByParticipant[participant.id] ?: 0
+                // Quem bateu faz automaticamente 0 pontos na rodada
+                val delta = if (isRoundWinner) 0 else (deltasByParticipant[participant.id] ?: 0)
                 val nextRoundsWon = if (isRoundWinner) participant.roundsWon + 1 else participant.roundsWon
 
                 if (delta == 0 && !isRoundWinner) continue
@@ -407,13 +458,14 @@ class CardGameRepository(private val db: AppDatabase) {
                         participantId = participant.id,
                         participantName = participant.name,
                         previousScore = participant.currentScore,
-                        newScore = newScore,
-                        delta = actualDelta,
+                        newScore = participant.currentScore,
+                        delta = 0,
                         actionType = AuditActionType.ROUND_WIN,
-                        actionLabel = "Bateu a rodada #$roundNum (Total: $nextRoundsWon)",
+                        actionLabel = "Bateu a rodada #$roundNum (0 pts • Total: $nextRoundsWon)",
                         note = note.trim()
                     )
                 } else {
+                    val actionType = if (actualDelta < 0) AuditActionType.DECREMENT else AuditActionType.ROUND_ENTRY
                     appendAuditLogLocked(
                         match = match,
                         template = template,
@@ -422,7 +474,7 @@ class CardGameRepository(private val db: AppDatabase) {
                         previousScore = participant.currentScore,
                         newScore = newScore,
                         delta = actualDelta,
-                        actionType = AuditActionType.ROUND_ENTRY,
+                        actionType = actionType,
                         actionLabel = "Rodada $roundNum (${if (actualDelta >= 0) "+$actualDelta" else "$actualDelta"})",
                         note = note.trim()
                     )

@@ -1,5 +1,6 @@
 package com.marcadorbaralho.app.data.local.converter
 
+import com.marcadorbaralho.app.domain.model.PresetSlot
 import com.marcadorbaralho.app.domain.model.QuickAction
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -18,5 +19,13 @@ class TemplateCodecTest {
         )
         val decodedActions = TemplateCodec.decodeQuickActions(TemplateCodec.encodeQuickActions(actions))
         assertEquals(actions, decodedActions)
+
+        val slots = listOf(
+            PresetSlot(name = "EU", profileId = 1L),
+            PresetSlot(name = "Marcos", profileId = 2L),
+            PresetSlot(name = "Convidado", profileId = null)
+        )
+        val decodedSlots = TemplateCodec.decodePresetSlots(TemplateCodec.encodePresetSlots(slots))
+        assertEquals(slots, decodedSlots)
     }
 }

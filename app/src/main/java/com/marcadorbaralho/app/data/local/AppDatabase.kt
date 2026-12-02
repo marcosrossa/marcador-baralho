@@ -6,9 +6,11 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.marcadorbaralho.app.data.local.dao.AuditLogDao
+import com.marcadorbaralho.app.data.local.dao.GamePresetDao
 import com.marcadorbaralho.app.data.local.dao.GameTemplateDao
 import com.marcadorbaralho.app.data.local.dao.MatchDao
 import com.marcadorbaralho.app.data.local.dao.PlayerProfileDao
+import com.marcadorbaralho.app.data.local.entity.GamePresetEntity
 import com.marcadorbaralho.app.data.local.entity.GameTemplateEntity
 import com.marcadorbaralho.app.data.local.entity.MatchEntity
 import com.marcadorbaralho.app.data.local.entity.ParticipantEntity
@@ -25,9 +27,10 @@ import kotlinx.coroutines.launch
         MatchEntity::class,
         ParticipantEntity::class,
         ScoreAuditLogEntity::class,
-        PlayerProfileEntity::class
+        PlayerProfileEntity::class,
+        GamePresetEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -35,6 +38,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun matchDao(): MatchDao
     abstract fun auditLogDao(): AuditLogDao
     abstract fun playerProfileDao(): PlayerProfileDao
+    abstract fun gamePresetDao(): GamePresetDao
 
     companion object {
         @Volatile

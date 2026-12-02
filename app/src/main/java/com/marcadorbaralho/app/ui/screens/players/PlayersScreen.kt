@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marcadorbaralho.app.domain.model.PlayerProfileStats
+import com.marcadorbaralho.app.ui.theme.appTopBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,6 +57,7 @@ fun PlayersScreen(viewModel: PlayersViewModel) {
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = appTopBarColors(),
                 title = {
                     Column {
                         Text("Jogadores & Histórico", fontWeight = FontWeight.Bold)
@@ -78,7 +80,7 @@ fun PlayersScreen(viewModel: PlayersViewModel) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(players, key = { it.profile.id }) { item ->

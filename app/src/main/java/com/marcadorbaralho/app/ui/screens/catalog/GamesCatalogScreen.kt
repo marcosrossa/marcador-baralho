@@ -1,7 +1,10 @@
 package com.marcadorbaralho.app.ui.screens.catalog
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,43 +13,61 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Scoreboard
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marcadorbaralho.app.domain.model.GameTemplate
 import com.marcadorbaralho.app.domain.model.MatchSummary
+import com.marcadorbaralho.app.domain.model.UiMode
 import com.marcadorbaralho.app.ui.theme.AppThemeMode
+import com.marcadorbaralho.app.ui.theme.appTopBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,148 +77,190 @@ fun GamesCatalogScreen(
     onCycleTheme: () -> Unit,
     onSelectGame: (GameTemplate) -> Unit,
     onResumeMatch: (Long) -> Unit,
-    onCreateCustomGame: () -> Unit
+    onCreateCustomGame: () -> Unit,
+    onOpenStats: () -> Unit,
+    onOpenDice: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showSearch by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = appTopBarColors(),
                 title = {
-                    Column {
-                        Text("Marcador de Baralho", fontWeight = FontWeight.Bold)
-                        Text(
-                            "Escolha o jogo para adaptar o placar",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text("Marcador de Baralho", fontWeight = FontWeight.ExtraBold)
                 },
                 actions = {
-                    TextButton(onClick = onCycleTheme) {
+                    IconButton(onClick = {
+                        showSearch = !showSearch
+                        if (!showSearch) viewModel.updateSearch("")
+                    }) {
                         Icon(
-                            imageVector = when (themeMode) {
-                                AppThemeMode.LIGHT -> Icons.Default.LightMode
-                                AppThemeMode.DARK -> Icons.Default.DarkMode
-                                AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
-                            },
-                            contentDescription = "Alternar tema"
+                            imageVector = if (showSearch) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Buscar jogo"
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(themeMode.label)
+                    }
+
+                    Box {
+                        IconButton(onClick = { showOverflowMenu = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Menu")
+                        }
+                        DropdownMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Estatísticas") },
+                                leadingIcon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onOpenStats()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Dado 3D") },
+                                leadingIcon = { Icon(Icons.Default.Casino, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onOpenDice()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Criar Novo Jogo") },
+                                leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onCreateCustomGame()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Tema: ${themeMode.label}") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = when (themeMode) {
+                                            AppThemeMode.LIGHT -> Icons.Default.LightMode
+                                            AppThemeMode.DARK -> Icons.Default.DarkMode
+                                            AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
+                                        },
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    onCycleTheme()
+                                }
+                            )
+                        }
                     }
                 }
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = onCreateCustomGame) {
-                Icon(Icons.Default.Add, contentDescription = "Novo jogo personalizado")
-            }
         }
     ) { padding ->
-        LazyColumn(
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (showSearch) {
+                item(span = { GridItemSpan(2) }) {
+                    AnimatedVisibility(visible = showSearch) {
+                        OutlinedTextField(
+                            value = state.searchQuery,
+                            onValueChange = viewModel::updateSearch,
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Buscar modalidade...") },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                    }
+                }
+            }
+
             if (state.activeMatches.isNotEmpty()) {
-                item {
-                    ActiveMatchesSection(
-                        matches = state.activeMatches,
-                        onResumeMatch = onResumeMatch
+                item(span = { GridItemSpan(2) }) {
+                    CompactActiveMatchBanner(
+                        match = state.activeMatches.first(),
+                        totalActive = state.activeMatches.size,
+                        onResume = { onResumeMatch(state.activeMatches.first().id) }
                     )
                 }
             }
 
-            item {
-                OutlinedTextField(
-                    value = state.searchQuery,
-                    onValueChange = viewModel::updateSearch,
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Buscar Truco, Pontinho, Pife, Buraco...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    singleLine = true
-                )
-            }
-
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(state.categories) { category ->
-                        FilterChip(
-                            selected = category == state.selectedCategory,
-                            onClick = { viewModel.selectCategory(category) },
-                            label = { Text(category) }
-                        )
-                    }
-                }
-            }
-
             items(state.games, key = { it.id }) { game ->
-                GameTemplateCard(
+                MinimalGameGridCard(
                     game = game,
                     onClick = { onSelectGame(game) }
                 )
             }
-
-            item { Spacer(modifier = Modifier.height(72.dp)) }
         }
     }
 }
 
 @Composable
-private fun ActiveMatchesSection(
-    matches: List<MatchSummary>,
-    onResumeMatch: (Long) -> Unit
+private fun CompactActiveMatchBanner(
+    match: MatchSummary,
+    totalActive: Int,
+    onResume: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        ),
-        modifier = Modifier.fillMaxWidth()
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onResume)
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "Partidas em andamento (${matches.size})",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-            matches.take(3).forEach { match ->
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onResumeMatch(match.id) }
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${match.gameName} • Rodada ${match.currentRound}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (totalActive > 1) {
+                        "${match.participantCount} jogadores (+${totalActive - 1} em andamento)"
+                    } else {
+                        "${match.participantCount} jogadores em andamento"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(match.gameName, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Rodada ${match.currentRound} • ${match.participantCount} jogadores/times",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "Retomar",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                Icons.Default.PlayArrow,
-                                contentDescription = "Retomar",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
+                    Text(
+                        text = "Retomar",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }
@@ -205,65 +268,57 @@ private fun ActiveMatchesSection(
 }
 
 @Composable
-private fun GameTemplateCard(
+private fun MinimalGameGridCard(
     game: GameTemplate,
     onClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .height(116.dp)
             .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(44.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Default.Casino,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = game.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        imageVector = iconForGame(game),
+                        contentDescription = game.name,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
-                AssistChip(
-                    onClick = onClick,
-                    label = {
-                        Text(if (game.isCustom) "Personalizado" else game.category)
-                    }
-                )
             }
-
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = game.rulesSummary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = game.name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val quickPreview = game.quickActions.take(4).joinToString(" • ") { it.label }
-                Text(
-                    text = if (quickPreview.isNotEmpty()) "Atalhos: $quickPreview" else game.uiMode.label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
         }
     }
+}
+
+private fun iconForGame(game: GameTemplate): ImageVector = when (game.uiMode) {
+    UiMode.DICE_ROLLER -> Icons.Default.Casino
+    UiMode.TRUCO_DUEL -> Icons.Default.Groups
+    UiMode.MULTIPLAYER_ELIMINATION -> Icons.Default.Style
+    UiMode.ROUND_TABLE -> Icons.Default.Scoreboard
 }

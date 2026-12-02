@@ -26,6 +26,18 @@ data class PendingScoreChange(
     val isTypedManually: Boolean = false
 )
 
+sealed interface RoundEntry {
+    data object Bateu : RoundEntry
+    data class Points(val delta: Int) : RoundEntry
+}
+
+data class RoundSheetState(
+    val participant: Participant,
+    val draftText: String = ""
+) {
+    val parsedDelta: Int get() = draftText.toIntOrNull() ?: 0
+}
+
 data class ScoreboardUiState(
     val isLoading: Boolean = true,
     val matchDetails: MatchDetails? = null,
@@ -33,12 +45,26 @@ data class ScoreboardUiState(
     val suggestedWinner: Participant? = null,
     val suspiciousCount: Int = 0,
     val pendingByParticipant: Map<Long, PendingScoreChange> = emptyMap(),
-    val expandedParticipantIds: Set<Long> = emptySet(),
+    val roundEntries: Map<Long, RoundEntry> = emptyMap(),
+    val activeRoundSheet: RoundSheetState? = null,
     val editingScoreParticipant: Participant? = null,
-    val renamingParticipant: Participant? = null,
-    val showBatchRoundDialog: Boolean = false,
-    val showRoundWinnerDialog: Boolean = false
-)
+    val renamingParticipant: Participant? = null
+) {
+    val activeParticipantsCount: Int
+        get() = matchDetails?.participants?.count { !it.isEliminated } ?: 0
+
+    val filledActiveCount: Int
+        get() {
+            val activeIds = matchDetails?.participants?.filter { !it.isEliminated }?.map { it.id }?.toSet() ?: emptySet()
+            return roundEntries.keys.count { it in activeIds }
+        }
+
+    val allActiveRoundEntriesFilled: Boolean
+        get() = activeParticipantsCount > 0 && filledActiveCount == activeParticipantsCount
+
+    val currentRoundWinnerId: Long?
+        get() = roundEntries.entries.firstOrNull { it.value is RoundEntry.Bateu }?.key
+}
 
 class ScoreboardViewModel(
     private val matchId: Long,
@@ -46,30 +72,27 @@ class ScoreboardViewModel(
 ) : ViewModel() {
 
     private val pendingChanges = MutableStateFlow<Map<Long, PendingScoreChange>>(emptyMap())
-    private val expandedIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val roundEntries = MutableStateFlow<Map<Long, RoundEntry>>(emptyMap())
+    private val activeRoundSheet = MutableStateFlow<RoundSheetState?>(null)
     private val editingScoreParticipant = MutableStateFlow<Participant?>(null)
     private val renamingParticipant = MutableStateFlow<Participant?>(null)
-    private val showBatchRoundDialog = MutableStateFlow(false)
-    private val showRoundWinnerDialog = MutableStateFlow(false)
 
     val uiState: StateFlow<ScoreboardUiState> = combine(
         repository.observeMatchDetails(matchId),
         pendingChanges,
-        expandedIds,
+        roundEntries,
+        activeRoundSheet,
         editingScoreParticipant,
-        renamingParticipant,
-        showBatchRoundDialog,
-        showRoundWinnerDialog
+        renamingParticipant
     ) { values ->
         val details = values[0] as MatchDetails?
         @Suppress("UNCHECKED_CAST")
         val pending = values[1] as Map<Long, PendingScoreChange>
         @Suppress("UNCHECKED_CAST")
-        val expanded = values[2] as Set<Long>
-        val editScoreTarget = values[3] as Participant?
-        val renameTarget = values[4] as Participant?
-        val batchOpen = values[5] as Boolean
-        val winnerOpen = values[6] as Boolean
+        val entries = values[2] as Map<Long, RoundEntry>
+        val sheet = values[3] as RoundSheetState?
+        val editScoreTarget = values[4] as Participant?
+        val renameTarget = values[5] as Participant?
 
         if (details == null) {
             ScoreboardUiState(isLoading = false, matchDetails = null)
@@ -97,11 +120,10 @@ class ScoreboardViewModel(
                 suggestedWinner = suggestedWinner,
                 suspiciousCount = details.auditLogs.count { it.isSuspicious },
                 pendingByParticipant = pending,
-                expandedParticipantIds = expanded,
+                roundEntries = entries,
+                activeRoundSheet = sheet,
                 editingScoreParticipant = editScoreTarget,
-                renamingParticipant = renameTarget,
-                showBatchRoundDialog = batchOpen,
-                showRoundWinnerDialog = winnerOpen
+                renamingParticipant = renameTarget
             )
         }
     }.stateIn(
@@ -110,11 +132,90 @@ class ScoreboardViewModel(
         initialValue = ScoreboardUiState()
     )
 
-    fun toggleParticipantInput(participant: Participant) {
-        expandedIds.update { current ->
-            if (participant.id in current) current - participant.id else current + participant.id
+    // --- Fluxo de Rodada na Tela Única (Pontinho / Pife / Buraco / etc.) ---
+
+    fun openPlayerRoundSheet(participant: Participant) {
+        if (participant.isEliminated) return
+        val existing = roundEntries.value[participant.id]
+        val initialText = when (existing) {
+            is RoundEntry.Points -> if (existing.delta > 0) "+${existing.delta}" else "${existing.delta}"
+            else -> ""
+        }
+        activeRoundSheet.value = RoundSheetState(participant = participant, draftText = initialText)
+    }
+
+    fun closePlayerRoundSheet() {
+        activeRoundSheet.value = null
+    }
+
+    fun stageSheetDelta(delta: Int) {
+        activeRoundSheet.update { sheet ->
+            if (sheet == null) return@update null
+            val next = sheet.parsedDelta + delta
+            val nextText = when {
+                next > 0 -> "+$next"
+                next < 0 -> "$next"
+                else -> ""
+            }
+            sheet.copy(draftText = nextText)
         }
     }
+
+    fun updateSheetDraftText(raw: String) {
+        if (raw.isNotEmpty() && raw != "-" && raw != "+" && raw.toIntOrNull() == null) return
+        activeRoundSheet.update { it?.copy(draftText = raw) }
+    }
+
+    fun confirmSheetPoints() {
+        val sheet = activeRoundSheet.value ?: return
+        val delta = sheet.parsedDelta
+        roundEntries.update { current ->
+            current + (sheet.participant.id to RoundEntry.Points(delta))
+        }
+        activeRoundSheet.value = null
+    }
+
+    fun markSheetPlayerBateu() {
+        val sheet = activeRoundSheet.value ?: return
+        roundEntries.update { current ->
+            // Apenas 1 batida permitida por rodada: remove batida anterior se existir
+            val withoutPreviousBateu = current.filterValues { it !is RoundEntry.Bateu }
+            withoutPreviousBateu + (sheet.participant.id to RoundEntry.Bateu)
+        }
+        activeRoundSheet.value = null
+    }
+
+    fun clearSheetPlayerEntry() {
+        val sheet = activeRoundSheet.value ?: return
+        roundEntries.update { it - sheet.participant.id }
+        activeRoundSheet.value = null
+    }
+
+    fun commitCurrentRound() {
+        val entries = roundEntries.value
+        if (entries.isEmpty()) return
+
+        val winnerId = entries.entries.firstOrNull { it.value is RoundEntry.Bateu }?.key
+        val deltas = entries.mapValues { (_, entry) ->
+            when (entry) {
+                is RoundEntry.Bateu -> 0
+                is RoundEntry.Points -> entry.delta
+            }
+        }
+
+        roundEntries.value = emptyMap()
+        activeRoundSheet.value = null
+
+        viewModelScope.launch {
+            repository.recordBatchRound(
+                matchId = matchId,
+                deltasByParticipant = deltas,
+                winnerParticipantId = winnerId
+            )
+        }
+    }
+
+    // --- Fluxo Truco (preservado) ---
 
     fun stageQuickAction(participant: Participant, action: QuickAction) {
         stageDelta(participant.id, action.delta, action.label)
@@ -173,7 +274,6 @@ class ScoreboardViewModel(
         if (pending.delta == 0) return
 
         pendingChanges.update { it - participant.id }
-        expandedIds.update { it - participant.id }
 
         val formattedDelta = if (pending.delta > 0) "+${pending.delta}" else "${pending.delta}"
         val summarySteps = pending.steps.takeLast(6).joinToString(" ")
@@ -196,13 +296,7 @@ class ScoreboardViewModel(
         }
     }
 
-    fun advanceToNextRound() {
-        expandedIds.value = emptySet()
-        pendingChanges.value = emptyMap()
-        viewModelScope.launch {
-            repository.advanceRound(matchId)
-        }
-    }
+    // --- Ações gerais ---
 
     fun openManualScoreEditor(participant: Participant) {
         editingScoreParticipant.value = participant
@@ -215,7 +309,6 @@ class ScoreboardViewModel(
     fun saveManualScore(participant: Participant, newScore: Int, note: String) {
         editingScoreParticipant.value = null
         pendingChanges.update { it - participant.id }
-        expandedIds.update { it - participant.id }
         viewModelScope.launch {
             repository.setManualScore(
                 matchId = matchId,
@@ -241,40 +334,6 @@ class ScoreboardViewModel(
         }
     }
 
-    fun openBatchRoundDialog() {
-        showBatchRoundDialog.value = true
-    }
-
-    fun closeBatchRoundDialog() {
-        showBatchRoundDialog.value = false
-    }
-
-    fun submitBatchRound(deltas: Map<Long, Int>, winnerId: Long?, note: String) {
-        showBatchRoundDialog.value = false
-        pendingChanges.value = emptyMap()
-        expandedIds.value = emptySet()
-        viewModelScope.launch {
-            repository.recordBatchRound(matchId, deltas, winnerId, note)
-        }
-    }
-
-    fun openRoundWinnerDialog() {
-        showRoundWinnerDialog.value = true
-    }
-
-    fun closeRoundWinnerDialog() {
-        showRoundWinnerDialog.value = false
-    }
-
-    fun selectRoundWinner(winner: Participant) {
-        showRoundWinnerDialog.value = false
-        expandedIds.value = emptySet()
-        pendingChanges.value = emptyMap()
-        viewModelScope.launch {
-            repository.recordRoundWinner(matchId, winner.id, advanceRound = true)
-        }
-    }
-
     fun undoLast() {
         viewModelScope.launch {
             repository.undoLastAction(matchId)
@@ -283,15 +342,13 @@ class ScoreboardViewModel(
 
     fun registerTrucoQuedaWin(winner: Participant) {
         pendingChanges.value = emptyMap()
-        expandedIds.value = emptySet()
         viewModelScope.launch {
             repository.recordTrucoQuedaWinAndReset(matchId, winner.id)
         }
     }
 
     fun reentryParticipant(participant: Participant) {
-        pendingChanges.update { it - participant.id }
-        expandedIds.update { it - participant.id }
+        roundEntries.update { it - participant.id }
         viewModelScope.launch {
             repository.reentryEliminatedParticipant(matchId, participant.id)
         }
@@ -303,7 +360,8 @@ class ScoreboardViewModel(
         secondaryWinnerProfileId: Long? = null
     ) {
         pendingChanges.value = emptyMap()
-        expandedIds.value = emptySet()
+        roundEntries.value = emptyMap()
+        activeRoundSheet.value = null
         viewModelScope.launch {
             repository.finishMatch(matchId, winnerName, winnerProfileId, secondaryWinnerProfileId)
         }
@@ -316,7 +374,8 @@ class ScoreboardViewModel(
         onNewMatchCreated: (Long) -> Unit
     ) {
         pendingChanges.value = emptyMap()
-        expandedIds.value = emptySet()
+        roundEntries.value = emptyMap()
+        activeRoundSheet.value = null
         viewModelScope.launch {
             val newMatchId = repository.finishAndRematch(
                 matchId = matchId,

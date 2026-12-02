@@ -1,7 +1,10 @@
 package com.marcadorbaralho.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBarColors
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -12,10 +15,10 @@ private val LightColorScheme = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = Color(0xFFC5F2DC),
     onPrimaryContainer = FeltGreenDark,
-    secondary = GoldAmber,
+    secondary = FeltGreen,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFEF3C7),
-    onSecondaryContainer = Color(0xFF78350F),
+    secondaryContainer = Color(0xFFE1EFE7),
+    onSecondaryContainer = FeltGreenDark,
     error = CrimsonSuit,
     onError = Color.White,
     errorContainer = CrimsonContainerLight,
@@ -25,28 +28,36 @@ private val LightColorScheme = lightColorScheme(
     surface = LightSurface,
     onSurface = Color(0xFF121C17),
     surfaceVariant = LightSurfaceVariant,
-    onSurfaceVariant = Color(0xFF425249)
+    onSurfaceVariant = Color(0xFF425249),
+    surfaceContainerLow = LightSurface,
+    surfaceContainer = LightSurface,
+    surfaceContainerHigh = LightSurfaceVariant,
+    surfaceContainerHighest = LightSurfaceVariant
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = FeltGreenLight,
-    onPrimary = Color(0xFF003823),
-    primaryContainer = FeltGreenDark,
-    onPrimaryContainer = Color(0xFFC5F2DC),
-    secondary = GoldAmberLight,
-    onSecondary = Color(0xFF451A03),
-    secondaryContainer = Color(0xFF5C3404),
-    onSecondaryContainer = Color(0xFFFEF3C7),
+    primary = DarkPrimaryBlue,
+    onPrimary = Color(0xFF061B36),
+    primaryContainer = DarkPrimaryContainerBlue,
+    onPrimaryContainer = Color(0xFFDBEAFE),
+    secondary = DarkPrimaryBlue,
+    onSecondary = Color(0xFF061B36),
+    secondaryContainer = Color(0xFF233146),
+    onSecondaryContainer = Color(0xFFE2E8F0),
     error = Color(0xFFF87171),
     onError = Color(0xFF450A0A),
     errorContainer = CrimsonContainerDark,
     onErrorContainer = Color(0xFFFECACA),
     background = DarkBackground,
-    onBackground = Color(0xFFE7F0EA),
+    onBackground = Color(0xFFF1F5F9),
     surface = DarkSurface,
-    onSurface = Color(0xFFE7F0EA),
+    onSurface = Color(0xFFF1F5F9),
     surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = Color(0xFFB5C7BD)
+    onSurfaceVariant = Color(0xFF94A3B8),
+    surfaceContainerLow = DarkSurface,
+    surfaceContainer = DarkSurface,
+    surfaceContainerHigh = DarkSurfaceVariant,
+    surfaceContainerHighest = DarkSurfaceVariant
 )
 
 @Composable
@@ -61,3 +72,10 @@ fun MarcadorBaralhoTheme(
         content = content
     )
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun appTopBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
+    containerColor = MaterialTheme.colorScheme.background,
+    scrolledContainerColor = MaterialTheme.colorScheme.background
+)

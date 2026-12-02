@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marcadorbaralho.app.domain.model.MatchStatus
 import com.marcadorbaralho.app.domain.model.MatchSummary
+import com.marcadorbaralho.app.ui.theme.appTopBarColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -51,6 +52,7 @@ fun MatchHistoryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = appTopBarColors(),
                 title = { Text("Histórico de Partidas", fontWeight = FontWeight.Bold) }
             )
         }
@@ -73,7 +75,7 @@ fun MatchHistoryScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(matches, key = { it.id }) { match ->

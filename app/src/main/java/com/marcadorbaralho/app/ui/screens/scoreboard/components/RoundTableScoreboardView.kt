@@ -1,116 +1,70 @@
 package com.marcadorbaralho.app.ui.screens.scoreboard.components
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.marcadorbaralho.app.domain.ScoringEngine
 import com.marcadorbaralho.app.domain.model.MatchDetails
 import com.marcadorbaralho.app.domain.model.MatchStatus
 import com.marcadorbaralho.app.domain.model.Participant
-import com.marcadorbaralho.app.domain.model.QuickAction
-import com.marcadorbaralho.app.ui.screens.scoreboard.PendingScoreChange
+import com.marcadorbaralho.app.ui.screens.scoreboard.RoundEntry
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RoundTableScoreboardView(
     details: MatchDetails,
-    pendingByParticipant: Map<Long, PendingScoreChange>,
-    expandedParticipantIds: Set<Long>,
-    onToggleInput: (Participant) -> Unit,
-    onStageQuickAction: (Participant, QuickAction) -> Unit,
-    onStageUnitIncrement: (Participant) -> Unit,
-    onStageUnitDecrement: (Participant) -> Unit,
-    onPendingInputChange: (Participant, String) -> Unit,
-    onApplyPending: (Participant) -> Unit,
-    onClearPending: (Participant) -> Unit,
-    onEditManualScore: (Participant) -> Unit,
-    onRename: (Participant) -> Unit,
-    onOpenBatchRound: () -> Unit,
-    onOpenRoundWinner: () -> Unit,
-    onNextRound: () -> Unit
+    roundEntries: Map<Long, RoundEntry>,
+    onClickParticipant: (Participant) -> Unit,
+    onRename: (Participant) -> Unit
 ) {
     val isFinished = details.status == MatchStatus.FINISHED
     val goal = details.targetScore
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!isFinished) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = onOpenBatchRound,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Lançar Rodada #${details.currentRound}")
-                }
-                OutlinedButton(onClick = onNextRound) {
-                    Icon(Icons.Default.SkipNext, contentDescription = null)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Próx. Rodada")
-                }
-            }
-            FilledTonalButton(
-                onClick = onOpenRoundWinner,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("🏆 Escolher quem bateu a Rodada #${details.currentRound}")
-            }
+            Text(
+                text = "Toque em cada participante para lançar os pontos ou marcar quem bateu",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         details.participants.forEach { participant ->
-            val pending = pendingByParticipant[participant.id]
-            val pendingDelta = pending?.delta ?: 0
-            val inputText = pending?.inputText.orEmpty()
-            val isExpanded = participant.id in expandedParticipantIds || pendingDelta != 0
-            val previewScore = ScoringEngine.applyDelta(
-                currentScore = participant.currentScore,
-                delta = pendingDelta,
-                allowNegative = details.gameTemplate.allowNegative
-            )
+            val entry = roundEntries[participant.id]
+            val borderStroke = when {
+                entry is RoundEntry.Bateu -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                entry is RoundEntry.Points && entry.delta < 0 -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.error)
+                entry is RoundEntry.Points -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            }
 
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = !isFinished) { onClickParticipant(participant) },
+                shape = RoundedCornerShape(20.dp),
+                border = borderStroke,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -118,34 +72,40 @@ fun RoundTableScoreboardView(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable(enabled = !isFinished) { onRename(participant) }
-                        ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = participant.name,
                                     style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = "Renomear",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                if (!isFinished) {
+                                    IconButton(
+                                        onClick = { onRename(participant) },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Edit,
+                                            contentDescription = "Renomear",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
                             }
                             if (!participant.partnerName.isNullOrBlank()) {
                                 Text(
                                     text = participant.partnerName,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.secondary
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                             Text(
                                 text = if (goal != null) {
-                                    "Meta: $goal pts • 🏆 ${participant.roundsWon} batida(s)"
+                                    "🏆 ${participant.roundsWon} batida(s) • Meta $goal"
                                 } else {
                                     "🏆 ${participant.roundsWon} batida(s)"
                                 },
@@ -154,17 +114,18 @@ fun RoundTableScoreboardView(
                             )
                         }
 
-                        Column(horizontalAlignment = Alignment.End) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (!isFinished) {
+                                RoundEntryBadge(entry = entry)
+                            }
                             Text(
                                 text = participant.currentScore.toString(),
-                                style = MaterialTheme.typography.displayLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.clickable(enabled = !isFinished) { onEditManualScore(participant) }
-                            )
-                            Text(
-                                text = "pontos atuais",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.displayMedium,
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -175,91 +136,6 @@ fun RoundTableScoreboardView(
                             progress = { progress },
                             modifier = Modifier.fillMaxWidth()
                         )
-                    }
-
-                    if (!isFinished) {
-                        FilledTonalButton(
-                            onClick = { onToggleInput(participant) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = if (isExpanded) "Ocultar pontuação da rodada" else "Inserir pontuação da rodada",
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                contentDescription = null
-                            )
-                        }
-
-                        AnimatedVisibility(visible = isExpanded) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                HorizontalDivider()
-
-                                if (details.gameTemplate.quickActions.isNotEmpty()) {
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        details.gameTemplate.quickActions.forEach { action ->
-                                            AssistChip(
-                                                onClick = { onStageQuickAction(participant, action) },
-                                                label = { Text(action.label, fontWeight = FontWeight.SemiBold) }
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    FilledTonalIconButton(onClick = { onStageUnitDecrement(participant) }) {
-                                        Icon(Icons.Default.Remove, contentDescription = "Diminuir 1")
-                                    }
-                                    OutlinedTextField(
-                                        value = inputText,
-                                        onValueChange = { onPendingInputChange(participant, it) },
-                                        label = { Text("Valor da rodada") },
-                                        placeholder = { Text("Ex: 150") },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    FilledTonalIconButton(onClick = { onStageUnitIncrement(participant) }) {
-                                        Icon(Icons.Default.Add, contentDescription = "Aumentar 1")
-                                    }
-                                }
-
-                                if (pendingDelta != 0) {
-                                    val deltaLabel = if (pendingDelta > 0) "+$pendingDelta" else "$pendingDelta"
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = "Novo total: ${participant.currentScore} → $previewScore ($deltaLabel)",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.secondary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(onClick = { onClearPending(participant) }) {
-                                                Icon(Icons.Default.Close, contentDescription = "Limpar")
-                                            }
-                                            Button(onClick = { onApplyPending(participant) }) {
-                                                Icon(Icons.Default.Check, contentDescription = null)
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text("Aplicar")
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }

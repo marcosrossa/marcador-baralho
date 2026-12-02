@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.marcadorbaralho.app.data.repository.CardGameRepository
+import com.marcadorbaralho.app.domain.model.GamePreset
 import com.marcadorbaralho.app.domain.model.GameTemplate
 import com.marcadorbaralho.app.domain.model.PlayerProfile
+import com.marcadorbaralho.app.domain.model.PresetSlot
 import com.marcadorbaralho.app.domain.model.UiMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,10 +33,13 @@ data class MatchSetupUiState(
     val template: GameTemplate? = null,
     val trucoFormat: TrucoFormat = TrucoFormat.DUOS,
     val availableProfiles: List<PlayerProfile> = emptyList(),
+    val presets: List<GamePreset> = emptyList(),
+    val selectedPresetId: Long? = null,
     val slots: List<ParticipantSlot> = emptyList(),
     val initialScoreText: String = "0",
     val targetScoreText: String = "",
     val eliminationScoreText: String = "",
+    val presetSavedMessage: String? = null,
     val errorMessage: String? = null
 )
 
@@ -77,10 +82,89 @@ class MatchSetupViewModel(
                 _uiState.update { it.copy(availableProfiles = profiles) }
             }
         }
+        viewModelScope.launch {
+            repository.observePresetsForGame(templateId).collect { presets ->
+                _uiState.update { it.copy(presets = presets) }
+            }
+        }
     }
 
     private fun supportsTeamFormat(template: GameTemplate?): Boolean =
         template?.uiMode == UiMode.TRUCO_DUEL || template?.uiMode == UiMode.ROUND_TABLE
+
+    fun applyPreset(preset: GamePreset) {
+        val loadedSlots = preset.slots.map { s ->
+            ParticipantSlot(
+                name = s.name,
+                profileId = s.profileId,
+                primaryMemberName = s.primaryMemberName,
+                partnerName = s.partnerName,
+                secondaryProfileId = s.secondaryProfileId
+            )
+        }
+        _uiState.update { state ->
+            state.copy(
+                selectedPresetId = preset.id,
+                trucoFormat = if (preset.isDuos) TrucoFormat.DUOS else TrucoFormat.INDIVIDUAL,
+                initialScoreText = preset.initialScore.toString(),
+                targetScoreText = preset.targetScore?.toString().orEmpty(),
+                eliminationScoreText = preset.eliminationScore?.toString().orEmpty(),
+                slots = if (loadedSlots.size >= 2) loadedSlots else state.slots,
+                presetSavedMessage = "Pré-definição \"${preset.name}\" carregada! Você pode editar se precisar."
+            )
+        }
+    }
+
+    fun saveNamedPreset(presetName: String) {
+        val clean = presetName.trim()
+        if (clean.isEmpty()) return
+
+        val state = _uiState.value
+        val template = state.template ?: return
+        val initialScore = state.initialScoreText.toIntOrNull() ?: template.initialScore
+        val targetScore = state.targetScoreText.toIntOrNull()
+        val eliminationScore = state.eliminationScoreText.toIntOrNull()
+        val isDuos = supportsTeamFormat(template) && state.trucoFormat == TrucoFormat.DUOS
+
+        val presetSlots = state.slots.map { slot ->
+            PresetSlot(
+                name = slot.name.trim().ifEmpty { "Jogador" },
+                profileId = slot.profileId,
+                primaryMemberName = slot.primaryMemberName,
+                partnerName = slot.partnerName,
+                secondaryProfileId = slot.secondaryProfileId
+            )
+        }
+
+        viewModelScope.launch {
+            val newId = repository.saveGamePreset(
+                templateId = template.id,
+                name = clean,
+                isDuos = isDuos,
+                initialScore = initialScore,
+                targetScore = targetScore,
+                eliminationScore = eliminationScore,
+                slots = presetSlots
+            )
+            _uiState.update {
+                it.copy(
+                    selectedPresetId = newId,
+                    presetSavedMessage = "Pré-definição \"$clean\" salva com pontuação e participantes!"
+                )
+            }
+        }
+    }
+
+    fun deletePreset(presetId: Long) {
+        viewModelScope.launch {
+            repository.deleteGamePreset(presetId)
+            _uiState.update { state ->
+                if (state.selectedPresetId == presetId) {
+                    state.copy(selectedPresetId = null)
+                } else state
+            }
+        }
+    }
 
     fun setTrucoFormat(format: TrucoFormat) {
         _uiState.update { state ->
@@ -141,6 +225,16 @@ class MatchSetupViewModel(
             current.take(newCount)
         }
         _uiState.update { it.copy(slots = updated) }
+    }
+
+    fun removeSlotAt(index: Int) {
+        val current = _uiState.value.slots
+        if (current.size <= 2 || index !in current.indices) return
+        _uiState.update { state ->
+            val mutable = state.slots.toMutableList()
+            mutable.removeAt(index)
+            state.copy(slots = mutable)
+        }
     }
 
     fun updatePlayerNameManual(index: Int, name: String) {

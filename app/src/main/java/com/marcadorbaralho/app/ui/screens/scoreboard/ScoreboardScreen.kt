@@ -7,18 +7,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.AlertDialog
@@ -28,6 +33,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,14 +57,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marcadorbaralho.app.domain.model.MatchStatus
 import com.marcadorbaralho.app.domain.model.UiMode
-import com.marcadorbaralho.app.ui.screens.scoreboard.components.BatchRoundDialog
 import com.marcadorbaralho.app.ui.screens.scoreboard.components.EliminationScoreboardView
 import com.marcadorbaralho.app.ui.screens.scoreboard.components.ManualScoreDialog
+import com.marcadorbaralho.app.ui.screens.scoreboard.components.PlayerRoundSheet
 import com.marcadorbaralho.app.ui.screens.scoreboard.components.RenameParticipantDialog
 import com.marcadorbaralho.app.ui.screens.scoreboard.components.RoundTableScoreboardView
-import com.marcadorbaralho.app.ui.screens.scoreboard.components.RoundWinnerDialog
 import com.marcadorbaralho.app.ui.screens.scoreboard.components.TrucoScoreboardView
 import com.marcadorbaralho.app.ui.theme.AppThemeMode
+import com.marcadorbaralho.app.ui.theme.appTopBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,20 +78,28 @@ fun ScoreboardScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showFinishDialog by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+
+    val details = state.matchDetails
+    val isRoundBasedMode = details != null &&
+        (details.gameTemplate.uiMode == UiMode.MULTIPLAYER_ELIMINATION || details.gameTemplate.uiMode == UiMode.ROUND_TABLE)
 
     Scaffold(
         topBar = {
-            val details = state.matchDetails
             TopAppBar(
+                colors = appTopBarColors(),
                 title = {
                     Column {
                         Text(details?.gameTemplate?.name ?: "Placar", fontWeight = FontWeight.Bold)
                         if (details != null) {
                             Text(
-                                text = if (details.status == MatchStatus.FINISHED) {
-                                    "Encerrada • Vencedor: ${details.winnerName ?: "-"}"
-                                } else {
-                                    "Rodada ${details.currentRound} • ${details.auditLogs.size} registros"
+                                text = when {
+                                    details.status == MatchStatus.FINISHED ->
+                                        "Encerrada • Vencedor: ${details.winnerName ?: "-"}"
+                                    isRoundBasedMode ->
+                                        "Rodada ${details.currentRound} • ${state.filledActiveCount}/${state.activeParticipantsCount} lançados"
+                                    else ->
+                                        "Rodada ${details.currentRound}"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -98,16 +113,6 @@ fun ScoreboardScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onCycleTheme) {
-                        Icon(
-                            imageVector = when (themeMode) {
-                                AppThemeMode.LIGHT -> Icons.Default.LightMode
-                                AppThemeMode.DARK -> Icons.Default.DarkMode
-                                AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
-                            },
-                            contentDescription = "Tema (${themeMode.label})"
-                        )
-                    }
                     if (details != null && details.status == MatchStatus.IN_PROGRESS) {
                         IconButton(onClick = viewModel::undoLast) {
                             Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Desfazer")
@@ -125,14 +130,74 @@ fun ScoreboardScreen(
                                 Icon(Icons.Default.Security, contentDescription = "Auditoria Antifraude")
                             }
                         }
-                        if (details.status == MatchStatus.IN_PROGRESS) {
-                            IconButton(onClick = { showFinishDialog = true }) {
-                                Icon(Icons.Default.Flag, contentDescription = "Encerrar Partida")
+                        Box {
+                            IconButton(onClick = { showOverflowMenu = true }) {
+                                Icon(Icons.Default.MoreVert, contentDescription = "Mais opções")
+                            }
+                            DropdownMenu(
+                                expanded = showOverflowMenu,
+                                onDismissRequest = { showOverflowMenu = false }
+                            ) {
+                                if (details.status == MatchStatus.IN_PROGRESS) {
+                                    DropdownMenuItem(
+                                        text = { Text("Encerrar partida") },
+                                        leadingIcon = { Icon(Icons.Default.Flag, contentDescription = null) },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            showFinishDialog = true
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Tema: ${themeMode.label}") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = when (themeMode) {
+                                                AppThemeMode.LIGHT -> Icons.Default.LightMode
+                                                AppThemeMode.DARK -> Icons.Default.DarkMode
+                                                AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
+                                            },
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = { onCycleTheme() }
+                                )
                             }
                         }
                     }
                 }
             )
+        },
+        bottomBar = {
+            if (details != null &&
+                details.status == MatchStatus.IN_PROGRESS &&
+                isRoundBasedMode &&
+                state.allActiveRoundEntriesFilled
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 4.dp,
+                    shadowElevation = 8.dp
+                ) {
+                    Button(
+                        onClick = viewModel::commitCurrentRound,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .height(54.dp)
+                    ) {
+                        Text(
+                            text = "Próxima Rodada (Confirmar R${details.currentRound})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                    }
+                }
+            }
         }
     ) { padding ->
         if (state.isLoading) {
@@ -142,7 +207,7 @@ fun ScoreboardScreen(
             return@Scaffold
         }
 
-        val details = state.matchDetails ?: return@Scaffold
+        if (details == null) return@Scaffold
 
         Column(
             modifier = Modifier
@@ -156,6 +221,7 @@ fun ScoreboardScreen(
             if (details.status == MatchStatus.FINISHED) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -191,6 +257,7 @@ fun ScoreboardScreen(
             } else if (winner != null) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -258,69 +325,35 @@ fun ScoreboardScreen(
                 )
                 UiMode.MULTIPLAYER_ELIMINATION -> EliminationScoreboardView(
                     details = details,
-                    pendingByParticipant = state.pendingByParticipant,
-                    expandedParticipantIds = state.expandedParticipantIds,
-                    onToggleInput = viewModel::toggleParticipantInput,
-                    onStageQuickAction = viewModel::stageQuickAction,
-                    onStageUnitIncrement = viewModel::stageUnitIncrement,
-                    onStageUnitDecrement = viewModel::stageUnitDecrement,
-                    onPendingInputChange = viewModel::updatePendingInputText,
-                    onApplyPending = viewModel::applyPending,
-                    onClearPending = viewModel::clearPending,
-                    onEditManualScore = viewModel::openManualScoreEditor,
+                    roundEntries = state.roundEntries,
+                    onClickParticipant = viewModel::openPlayerRoundSheet,
                     onRename = viewModel::openRenameDialog,
-                    onReentry = viewModel::reentryParticipant,
-                    onOpenBatchRound = viewModel::openBatchRoundDialog,
-                    onOpenRoundWinner = viewModel::openRoundWinnerDialog,
-                    onNextRound = viewModel::advanceToNextRound
+                    onReentry = viewModel::reentryParticipant
                 )
                 UiMode.ROUND_TABLE -> RoundTableScoreboardView(
                     details = details,
-                    pendingByParticipant = state.pendingByParticipant,
-                    expandedParticipantIds = state.expandedParticipantIds,
-                    onToggleInput = viewModel::toggleParticipantInput,
-                    onStageQuickAction = viewModel::stageQuickAction,
-                    onStageUnitIncrement = viewModel::stageUnitIncrement,
-                    onStageUnitDecrement = viewModel::stageUnitDecrement,
-                    onPendingInputChange = viewModel::updatePendingInputText,
-                    onApplyPending = viewModel::applyPending,
-                    onClearPending = viewModel::clearPending,
-                    onEditManualScore = viewModel::openManualScoreEditor,
-                    onRename = viewModel::openRenameDialog,
-                    onOpenBatchRound = viewModel::openBatchRoundDialog,
-                    onOpenRoundWinner = viewModel::openRoundWinnerDialog,
-                    onNextRound = viewModel::advanceToNextRound
+                    roundEntries = state.roundEntries,
+                    onClickParticipant = viewModel::openPlayerRoundSheet,
+                    onRename = viewModel::openRenameDialog
                 )
                 UiMode.DICE_ROLLER -> Unit
             }
+        }
 
-            // Resumo rápido antifraude no rodapé do placar
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Auditoria Antifraude Ativa",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "${details.auditLogs.size} movimentações • ${state.suspiciousCount} alertas manuais",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    OutlinedButton(onClick = { onOpenAudit(details.matchId) }) {
-                        Text("Ver Histórico")
-                    }
-                }
-            }
+        state.activeRoundSheet?.let { sheet ->
+            PlayerRoundSheet(
+                sheetState = sheet,
+                quickActions = details.gameTemplate.quickActions,
+                allowNegativeTotal = details.gameTemplate.allowNegative,
+                hasExistingEntry = state.roundEntries.containsKey(sheet.participant.id),
+                currentRoundWinnerId = state.currentRoundWinnerId,
+                onStageDelta = viewModel::stageSheetDelta,
+                onDraftTextChange = viewModel::updateSheetDraftText,
+                onConfirmPoints = viewModel::confirmSheetPoints,
+                onMarkBateu = viewModel::markSheetPlayerBateu,
+                onClearEntry = viewModel::clearSheetPlayerEntry,
+                onDismiss = viewModel::closePlayerRoundSheet
+            )
         }
 
         state.editingScoreParticipant?.let { target ->
@@ -340,26 +373,12 @@ fun ScoreboardScreen(
             )
         }
 
-        if (state.showBatchRoundDialog) {
-            BatchRoundDialog(
-                roundNumber = details.currentRound,
-                participants = details.participants,
-                onDismiss = viewModel::closeBatchRoundDialog,
-                onConfirm = viewModel::submitBatchRound
-            )
-        }
-
-        if (state.showRoundWinnerDialog) {
-            RoundWinnerDialog(
-                roundNumber = details.currentRound,
-                participants = details.participants,
-                onDismiss = viewModel::closeRoundWinnerDialog,
-                onSelectWinner = viewModel::selectRoundWinner
-            )
-        }
-
         if (showFinishDialog) {
-            val leader = details.participants.filter { !it.isEliminated }.maxByOrNull { it.currentScore }
+            val leader = if (details.gameTemplate.uiMode == UiMode.MULTIPLAYER_ELIMINATION) {
+                details.participants.filter { !it.isEliminated }.minByOrNull { it.currentScore }
+            } else {
+                details.participants.filter { !it.isEliminated }.maxByOrNull { it.currentScore }
+            }
             AlertDialog(
                 onDismissRequest = { showFinishDialog = false },
                 title = { Text("Encerrar partida?") },

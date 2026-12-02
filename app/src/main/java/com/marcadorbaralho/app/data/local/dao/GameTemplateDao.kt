@@ -23,4 +23,22 @@ interface GameTemplateDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(template: GameTemplateEntity): Long
+
+    @Query(
+        """
+        UPDATE game_templates 
+        SET initialScore = :initialScore,
+            targetScore = :targetScore,
+            eliminationScore = :eliminationScore,
+            defaultPlayers = :defaultPlayers
+        WHERE id = :templateId
+        """
+    )
+    suspend fun updateDefaults(
+        templateId: Long,
+        initialScore: Int,
+        targetScore: Int?,
+        eliminationScore: Int?,
+        defaultPlayers: Int
+    )
 }

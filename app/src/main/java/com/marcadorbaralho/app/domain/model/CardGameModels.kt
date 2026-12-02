@@ -111,6 +111,26 @@ data class PlayerProfileStats(
     val winsByGame: List<PlayerGameWinStat>
 )
 
+data class PresetSlot(
+    val name: String,
+    val profileId: Long? = null,
+    val primaryMemberName: String = "",
+    val partnerName: String = "",
+    val secondaryProfileId: Long? = null
+)
+
+data class GamePreset(
+    val id: Long,
+    val gameTemplateId: Long,
+    val name: String,
+    val isDuos: Boolean,
+    val initialScore: Int,
+    val targetScore: Int?,
+    val eliminationScore: Int?,
+    val slots: List<PresetSlot>,
+    val createdAtMillis: Long
+)
+
 data class AuditLogEntry(
     val id: Long,
     val matchId: Long,

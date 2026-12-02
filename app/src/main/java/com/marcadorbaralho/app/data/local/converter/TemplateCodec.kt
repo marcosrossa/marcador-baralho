@@ -1,5 +1,6 @@
 package com.marcadorbaralho.app.data.local.converter
 
+import com.marcadorbaralho.app.domain.model.PresetSlot
 import com.marcadorbaralho.app.domain.model.QuickAction
 
 /**
@@ -9,6 +10,33 @@ import com.marcadorbaralho.app.domain.model.QuickAction
 object TemplateCodec {
     private const val ITEM_SEP = "\u001E"
     private const val FIELD_SEP = "\u001F"
+
+    fun encodePresetSlots(slots: List<PresetSlot>): String =
+        slots.joinToString(ITEM_SEP) { slot ->
+            listOf(
+                sanitize(slot.name),
+                slot.profileId?.toString().orEmpty(),
+                sanitize(slot.primaryMemberName),
+                sanitize(slot.partnerName),
+                slot.secondaryProfileId?.toString().orEmpty()
+            ).joinToString(FIELD_SEP)
+        }
+
+    fun decodePresetSlots(raw: String): List<PresetSlot> {
+        if (raw.isBlank()) return emptyList()
+        return raw.split(ITEM_SEP).mapNotNull { item ->
+            val parts = item.split(FIELD_SEP)
+            val name = parts.getOrNull(0)?.trim().orEmpty()
+            if (name.isEmpty()) return@mapNotNull null
+            PresetSlot(
+                name = name,
+                profileId = parts.getOrNull(1)?.toLongOrNull(),
+                primaryMemberName = parts.getOrNull(2)?.trim().orEmpty(),
+                partnerName = parts.getOrNull(3)?.trim().orEmpty(),
+                secondaryProfileId = parts.getOrNull(4)?.toLongOrNull()
+            )
+        }
+    }
 
     fun encodeNames(names: List<String>): String =
         names.joinToString(ITEM_SEP) { sanitize(it) }
